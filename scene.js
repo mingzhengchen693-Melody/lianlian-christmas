@@ -1084,11 +1084,16 @@ export function createWinterScene(canvas, { paused = false } = {}) {
   sparkGeo.setAttribute("heartPosition", new THREE.Float32BufferAttribute(heart, 3));
   sparkGeo.setAttribute("seaColor", new THREE.Float32BufferAttribute(seaCols, 3));
   sparkGeo.setAttribute("grain", new THREE.Float32BufferAttribute(grain, 3));
+  const sleighOrigin = new THREE.BufferAttribute(new Float32Array(count * 4), 4);
+  const sleighColor = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+  sparkGeo.setAttribute("sleighOrigin", sleighOrigin);
+  sparkGeo.setAttribute("sleighColor", sleighColor);
 
   const spark = new THREE.ShaderMaterial({
     uniforms: {
       time: { value: 0 },
       uBuild: { value: 0 },
+      uSleighTime: { value: -1 },
       disperse: { value: 0 },
       finale: { value: 0 },
       px: { value: 1 },
@@ -1101,14 +1106,15 @@ export function createWinterScene(canvas, { paused = false } = {}) {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     vertexShader: `
-      uniform float time, uBuild, disperse, finale, px, pulse, unboxWave, motion;
-      attribute vec3 outPosition, heartPosition, seaColor, grain;
+      uniform float time, uBuild, uSleighTime, disperse, finale, px, pulse, unboxWave, motion;
+      attribute vec3 outPosition, heartPosition, seaColor, grain, sleighColor;
+      attribute vec4 sleighOrigin;
       varying vec3 tint;
       varying float shimmer, flare, bokeh;
 
       void main() {
         float hNorm = clamp((position.y - 0.42) / 6.12, 0.0, 1.0);
-        float grow = smoothstep(hNorm * 0.84, hNorm * 0.84 + 0.16, uBuild);
+        float grow = uSleighTime >= 0.0 ? 1.0 : smoothstep(hNorm * 0.84, hNorm * 0.84 + 0.16, uBuild);
         float swirlA = atan(position.z, position.x) + (1.0 - grow) * 7.2;
         vec3 originRing = vec3(cos(swirlA) * 1.15, 0.06, sin(swirlA) * 1.15);
         vec3 treePos = mix(originRing, position, grow);
@@ -1142,6 +1148,7 @@ export function createWinterScene(canvas, { paused = false } = {}) {
         float unboxBurst = exp(-4.5 * abs(radialDist - unboxWave * 8.5)) * (1.0 - smoothstep(0.85, 1.0, unboxWave));
 
         float frontWave = exp(-pow((hNorm - uBuild * 1.04) / 0.055, 2.0)) * step(0.01, uBuild) * (1.0 - smoothstep(0.96, 1.0, uBuild));
+        if (uSleighTime >= 0.0) frontWave *= 0.38;
 
         float topSizeScale = mix(1.0, 0.68, smoothstep(0.28, 0.96, hNorm));
         float treePt = (2.35 + 5.0 * pow(grain.y, 2.6) + flare * 11.0) * topSizeScale;
@@ -1153,14 +1160,37 @@ export function createWinterScene(canvas, { paused = false } = {}) {
         float topSoft = mix(0.96, 0.50, smoothstep(0.24, 0.94, hNorm));
         float treeAlpha = grow * ((0.56 + 0.38 * step(0.32, grain.z)) * topSoft * depthShade + frontWave * 0.45);
         shimmer = (flicker * 0.88 + 0.12) * max(max(treeAlpha, spread * (0.98 - bokeh * 0.42)), finale * 0.92) * (0.82 + 0.18 * front) + (wave + unboxBurst) * 0.58;
-        if (uBuild < 0.005) shimmer = 0.0;
-
         vec3 baseCol = mix(color, seaColor, spread);
         baseCol = mix(baseCol, vec3(1.0, 0.97, 0.84), frontWave * 0.65);
 
         vec3 heartTint = mix(vec3(1.0, 0.78, 0.42), vec3(1.0, 0.32, 0.58), smoothstep(-2.0, 0.2, heartP.x));
         heartTint = mix(heartTint, vec3(0.75, 0.42, 1.0), smoothstep(0.15, 2.1, heartP.x + heartP.y * 0.08));
         tint = mix(mix(baseCol, vec3(1.0, 0.90, 0.56), (wave + unboxBurst) * 0.64), heartTint, finale);
+
+        if (uSleighTime >= 0.0) {
+          // Lift successive layers from the sleigh into the real 3D tree positions.
+          float peel = 0.58 + 0.62 * grain.x + 0.69 * hNorm
+                     + 0.69 * smoothstep(-0.40, 0.64, sleighOrigin.x);
+          float duration = 1.35 + 1.52 * hNorm + 0.20 * grain.z;
+          float travel = clamp((uSleighTime - peel) / duration, 0.0, 1.0);
+          float eased = smoothstep(0.0, 1.0, travel);
+          float arc = sin(3.14159265 * eased);
+          vec2 target = gl_Position.xy / gl_Position.w;
+          vec2 bend = vec2(-sleighOrigin.x * 0.27, -0.23 - grain.z * 0.25);
+          bend += vec2(sin(travel * 6.28 + grain.y * 5.0), cos(travel * 5.0 + grain.x * 4.0)) * 0.13;
+          vec2 moving = mix(sleighOrigin.xy, target, eased) + bend * arc;
+          vec2 dissolving = mix(sleighOrigin.xy, target, step(0.5, travel));
+          gl_Position.xy = mix(dissolving, moving, motion) * gl_Position.w;
+
+          float settled = smoothstep(0.07, 0.81, travel);
+          float strength = mix(sleighOrigin.w * 1.08, shimmer, settled);
+          shimmer = strength * mix(abs(travel * 2.0 - 1.0), 1.0, motion);
+          gl_PointSize = clamp(mix(px * sleighOrigin.z, gl_PointSize, settled) + arc * settled * 1.35 * px, 1.0, 46.0);
+          flare *= settled;
+          tint = mix(sleighColor, tint, smoothstep(0.29, 1.0, travel));
+        } else if (uBuild < 0.005) {
+          shimmer = 0.0;
+        }
       }
     `,
     fragmentShader: `
@@ -2425,6 +2455,8 @@ export function createWinterScene(canvas, { paused = false } = {}) {
   let flight = null, frame = 0;
 
   let introStarted = false;
+  let fromSleigh = false;
+  const sleighBuildEnd = 5.78;
   let introStartAt = -100;
   let openingFireworkStep = 0;
   let nextAmbientMeteorAt = 16;
@@ -2711,7 +2743,23 @@ export function createWinterScene(canvas, { paused = false } = {}) {
     }
   }
 
-  function startOpening() {
+  function startOpening(sleigh = null) {
+    fromSleigh = Boolean(sleigh?.shades?.length);
+    if (fromSleigh) {
+      const palette = sleigh.palette.map(hex => new THREE.Color(hex));
+      const sourceCount = sleigh.shades.length;
+      for (let i = 0; i < count; i++) {
+        const source = i % sourceCount;
+        const offset = source * 4;
+        // One visible star per source point. The extra tree points fan out during the flight.
+        sleighOrigin.setXYZW(i, sleigh.layout[offset], sleigh.layout[offset + 1],
+          sleigh.layout[offset + 2], i < sourceCount ? sleigh.layout[offset + 3] : 0);
+        const color = palette[sleigh.shades[source]];
+        sleighColor.setXYZ(i, color.r, color.g, color.b);
+      }
+      sleighOrigin.needsUpdate = true;
+      sleighColor.needsUpdate = true;
+    }
     elapsed = performance.now() / 1000;
     introStarted = true;
     introStartAt = elapsed;
@@ -2750,10 +2798,10 @@ export function createWinterScene(canvas, { paused = false } = {}) {
     const introAge = introStarted ? Math.max(0, elapsed - introStartAt) : -1;
     const uComet = introStarted ? clamp(introAge / 2.20, 0, 1) : 0;
     const camStage1 = introStarted ? smoothstep(2.0, 3.2, introAge) : 0;
-    const camStage2 = introStarted ? smoothstep(3.2, 5.1, introAge) : 0;
-    const vortexIntro = introStarted ? smoothstep(2.05, 2.38, introAge) : 0;
-    const vortexExpand = introStarted ? smoothstep(2.08, 3.20, introAge) : 0;
-    const buildProgress = introStarted ? smoothstep(3.2, 6.1, introAge) : 0;
+    const camStage2 = fromSleigh ? 1 : introStarted ? smoothstep(3.2, 5.1, introAge) : 0;
+    const vortexIntro = introStarted ? smoothstep(fromSleigh ? 3.1 : 2.05, fromSleigh ? 5.5 : 2.38, introAge) : 0;
+    const vortexExpand = fromSleigh ? 1 : introStarted ? smoothstep(2.08, 3.20, introAge) : 0;
+    const buildProgress = introStarted ? smoothstep(fromSleigh ? 1.7 : 3.2, fromSleigh ? sleighBuildEnd : 6.1, introAge) : 0;
     const groundIntro = introStarted ? smoothstep(3.35, 5.95, introAge) : 0;
     const forestIntro = introStarted ? smoothstep(5.0, 6.9, introAge) : 0;
     const emberIntro = introStarted ? smoothstep(3.6, 5.6, introAge) : 0;
@@ -2774,7 +2822,7 @@ export function createWinterScene(canvas, { paused = false } = {}) {
       seedCrossMat.opacity = 0.52;
       seedCrossMat.rotation = elapsed * 0.25 * movement;
       prevCometU = 0;
-    } else if (introAge <= 2.40) {
+    } else if (!fromSleigh && introAge <= 2.40) {
       seedOrbGroup.visible = true;
       const curPos = evalCometPos(uComet);
       seedOrbGroup.position.copy(curPos);
@@ -3193,6 +3241,7 @@ export function createWinterScene(canvas, { paused = false } = {}) {
     // 30,000 主粒子 + 420 金色上升星尘同步
     spark.uniforms.time.value = elapsed * movement;
     spark.uniforms.uBuild.value = mood === "tree" ? buildProgress : 1.0;
+    spark.uniforms.uSleighTime.value = fromSleigh && mood === "tree" && introAge < sleighBuildEnd ? introAge : -1;
     spark.uniforms.disperse.value = expanding;
     spark.uniforms.finale.value = clamp(ending + heartCharge * 0.16, 0, 1);
     spark.uniforms.pulse.value = movement ? wave : 4;

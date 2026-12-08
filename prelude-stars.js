@@ -200,7 +200,7 @@ export function createPreludeSky(canvas, onPosition) {
     ctx.drawImage(textures[shade],x-radius,y-radius,radius*2,radius*2);
   }
 
-  function draw(now) {
+  function draw(now, capturedStars = null) {
     if (stopped) return;
     const seconds = motion.matches ? 0 : now / 1000;
     const t = gatherAt === null ? 0 : motion.matches ? 1 : clamp((now-gatherAt)/1740,0,1);
@@ -223,6 +223,7 @@ export function createPreludeSky(canvas, onPosition) {
         texturePoint(i % 7 ? 8 : 5, x, y, (1.7 + (i%9)*.235) * Math.max(.75,scale), (t-.62)*wake*(1-offset)*.81);
       }
     }
+    let capturedOffset = 0;
     for (const point of stars) {
       const travel = clamp((t - point.delay) / (1 - point.delay), 0, 1);
       const eased = travel * travel * (3 - 2 * travel);
@@ -236,35 +237,64 @@ export function createPreludeSky(canvas, onPosition) {
       const y = lerp(driftY,toY,eased) - (driftX-w*.48)*arc*.58;
       const radius = point.size * lerp(2.35, Math.max(1.47,2.75*scale),eased) * (point.edge ? 1.19 : 1);
       const opacity = lerp(.36 + .21*float, (point.edge ? .84 : .70) + .13*float,eased);
-      texturePoint(eased > .48 ? point.shade : point.scatterShade, x,y,radius,opacity*(1-envelopePhase*.48));
+      const brightness = opacity * (1 - envelopePhase * .20);
+      texturePoint(eased > .48 ? point.shade : point.scatterShade, x, y, radius, brightness);
+      if (capturedStars) {
+        // Screen-space position, diameter in CSS pixels, and opacity of the same star.
+        capturedStars[capturedOffset++] = x / w * 2 - 1;
+        capturedStars[capturedOffset++] = 1 - y / h * 2;
+        capturedStars[capturedOffset++] = radius * 2;
+        capturedStars[capturedOffset++] = brightness;
+      }
     }
 
     if (t > .86) {
       const reveal = (t - .86) / .14;
       // A tiny glint marks the letter and grows into the light that opens it.
       const radius = 11 + envelopePhase * 55;
-      texturePoint(8,letter.x,letter.y,radius,reveal*(.58+.16*Math.sin(seconds*2.9)));
+      const progress = Math.min(1, envelopePhase * 1.5);
+      const focus = 1 - (1 - progress) ** 2.5;
+      const glowX = lerp(letter.x, w * .5, focus);
+      const glowY = lerp(letter.y, h * .5, focus);
+      texturePoint(8, glowX, glowY, radius, reveal * (.58 + .16 * Math.sin(seconds * 2.9)));
       if (openingAt !== null && envelopePhase < 1) {
         const ripple = Math.sin(envelopePhase * Math.PI);
         for (let i=0; i<24; i++) {
           const a = i / 24 * tau;
-          texturePoint(i%3 ? 8 : 5,letter.x+Math.cos(a)*radius*2,letter.y+Math.sin(a)*radius*1.43,4.5,ripple*.76);
+          texturePoint(i % 3 ? 8 : 5, glowX + Math.cos(a) * radius * 2, glowY + Math.sin(a) * radius * 1.43, 4.5, ripple * .76);
         }
       }
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
-    frame = requestAnimationFrame(draw);
   }
-  frame = requestAnimationFrame(draw);
+
+  function animate(now) {
+    draw(now);
+    frame = requestAnimationFrame(animate);
+  }
+
+  function dispose() {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+  }
+
+  frame = requestAnimationFrame(animate);
   return {
     gather() { if (gatherAt === null) gatherAt = performance.now(); },
     openLetter() { openingAt = performance.now(); },
-    dispose() {
-      if (stopped) return;
-      stopped = true;
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    }
+    takeSleighStars() {
+      const layout = new Float32Array(stars.length * 4);
+      draw(performance.now(), layout);
+      dispose();
+      return {
+        layout,
+        shades: Uint8Array.from(stars, point => point.shade),
+        palette: tones.map(tone => tone[1])
+      };
+    },
+    dispose
   };
 }

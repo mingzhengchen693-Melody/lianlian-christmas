@@ -1,5 +1,5 @@
-import { createWinterScene, DEFAULT_AURORA_THEME } from "./scene.js?v=20261208-rose";
-import { createChristmasPrelude } from "./prelude.js?v=2";
+import { createWinterScene, DEFAULT_AURORA_THEME } from "./scene.js?v=20261209-sleigh-tree";
+import { createChristmasPrelude } from "./prelude.js?v=3";
 import { createHands } from "./hand.js?v=20261208h";
 import { createSoundscape } from "./audio.js?v=20261208k";
 
@@ -1062,7 +1062,7 @@ function clearIntroTimers() {
   while (introTimers.length > 0) clearTimeout(introTimers.pop());
 }
 
-function runOpeningSequence() {
+function runOpeningSequence(sleighStars = null) {
   clearIntroTimers();
   resetHandwriting();
   sealOpened = true;
@@ -1070,9 +1070,9 @@ function runOpeningSequence() {
 
   sound.tryAutoStart();
   sound.playUnbox();
-  stage.startOpening();
+  stage.startOpening(sleighStars);
 
-  // 第二幕 2.10s 金白银河漩涡轰然展开提示音
+  // 第二幕 2.10s 星光汇流提示音
   introTimers.push(setTimeout(() => {
     if (mood === "tree") sound.playScatter();
   }, 2100));
@@ -1794,9 +1794,9 @@ const prelude = createChristmasPrelude(id("christmas-prelude"), {
       hands.start();
     }
   },
-  onLeave() {
+  onLeave(sleighStars) {
     stage.resume();
-    runOpeningSequence();
+    runOpeningSequence(sleighStars);
   },
   onEnter() { id("gift").inert = false; }
 });

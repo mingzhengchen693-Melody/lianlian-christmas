@@ -1,4 +1,4 @@
-import { createPreludeSky } from "./prelude-stars.js?v=1";
+import { createPreludeSky } from "./prelude-stars.js?v=2";
 
 export function createChristmasPrelude(root, { prepareAudio, toggleCamera, onLeave, onEnter }) {
   const part = name => root.querySelector("#prelude-" + name);
@@ -73,12 +73,12 @@ export function createChristmasPrelude(root, { prepareAudio, toggleCamera, onLea
     prompt.hidden = true;
     cursor.hidden = true;
     animationTimer = setTimeout(() => {
+      const sleighStars = sky.takeSleighStars();
       setPhase("leaving");
-      onLeave();
+      onLeave(sleighStars);
       animationTimer = setTimeout(() => {
         root.hidden = true;
         setPhase("done");
-        sky.dispose();
         onEnter();
       }, motion.matches ? 80 : 540);
     }, motion.matches ? 70 : 930);
