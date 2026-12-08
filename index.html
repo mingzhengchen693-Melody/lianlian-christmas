@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#04101a">
+  <meta name="description" content="送给恋恋的极光圣诞树，藏着十一个星光盲盒回忆、冬日雪花悄悄话和一封信。">
+  <title>Merry Christmas · 给恋恋留了一颗星</title>
+  <link rel="stylesheet" href="./style.css?v=20261208-letter">
+  <link rel="stylesheet" href="./prelude.css?v=2">
+</head>
+<body data-scene="tree" data-portal="closed" data-intro="waiting">
+  <section id="christmas-prelude" class="star-prelude" data-phase="stars" aria-label="星空送信">
+    <canvas id="prelude-sky" class="prelude-sky" aria-hidden="true"></canvas>
+    <div class="prelude-light" aria-hidden="true"></div>
+    <header class="prelude-top">
+      <div class="prelude-brand"><b aria-hidden="true">✧</b><span>给恋恋的圣诞来信</span></div>
+      <button id="prelude-camera" class="prelude-pill" type="button" aria-pressed="false">开启手势</button>
+    </header>
+    <div id="prelude-prompt" class="prelude-prompt">
+      <h1 id="prelude-title">把星光收进掌心</h1>
+      <p id="prelude-instruction" role="status">握拳，看看星光会拼成什么。</p>
+      <button id="prelude-step" class="prelude-pill" type="button">点按聚星</button>
+    </div>
+    <button id="prelude-envelope" class="prelude-envelope" type="button" aria-label="拆开给恋恋的信，开启圣诞夜" hidden>
+      <span class="envelope-stamp" aria-hidden="true">恋</span>
+    </button>
+    <span id="prelude-cursor" class="prelude-cursor" aria-hidden="true" hidden>✦</span>
+  </section>
+
+  <main id="gift" inert>
+    <canvas id="world" aria-label="恋恋的三维极光圣诞树"></canvas>
+    <canvas id="sky-paint" class="sky-paint" aria-hidden="true"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- 圣诞树底部正中央逐笔手写花体铭牌（无代码显示，对标参考视频） -->
+    <div id="hero-bottom-signature" class="hero-bottom-signature" aria-hidden="true">
+      <canvas id="handwriting-canvas" class="handwriting-canvas" width="960" height="220"></canvas>
+      <div id="script-dedication" class="script-dedication">
+        <span>送给 恋恋</span>
+        <span class="sig-sep">·</span>
+        <span>来自 你的射手座</span>
+      </div>
+    </div>
+
+    <!-- 掌心接雪彩蛋层 & 金粉拖尾层 -->
+    <div id="wish-snow-layer" class="wish-snow-layer"></div>
+    <div id="trail-layer" class="trail-layer" aria-hidden="true"></div>
+
+    <!-- 左上角轻巧浪漫铭牌（开屏高潮后柔和淡入，留出开屏极光与树体视野） -->
+    <header id="brand-panel" class="brand-panel">
+      <div class="dedication-row">
+        <button id="btn-zodiac" class="dedication dedication-btn" type="button" title="点击点亮夜空狮子座×射手座守护星桥">
+          <span class="mark" aria-hidden="true">✧</span>
+          <span>恋恋的圣诞夜 · ♌ ♡ ♐</span>
+        </button>
+        <span id="status-pill" class="status-pill" aria-live="polite">
+          <i class="dot" aria-hidden="true"></i>
+          <span id="status-text">极光已启 · 拖转或开启手势</span>
+        </span>
+      </div>
+
+      <div class="timer-switch-row">
+        <button id="btn-timer-mode" class="timer-switch" type="button" title="点击切换相恋正计时与圣诞倒计时">
+          <span id="timer-mode-label">♡ 9.12 23:00 相恋至今 ⇄</span>
+        </button>
+        <button id="btn-theme" class="timer-switch" type="button" title="切换极光心境配色">
+          <span id="theme-label">🌸 极光：初恋樱粉</span>
+        </button>
+        <button id="btn-replay-intro" class="timer-switch" type="button" title="重温星尘漩涡开屏动画">
+          <span>✨ 重温开场</span>
+        </button>
+      </div>
+
+      <div class="meta-row">
+        <div id="countdown" class="countdown" aria-label="相恋纪念日与圣诞计时">
+          <div class="cd-card"><strong id="cd-days">00</strong><span>DAYS</span></div>
+          <div class="cd-card"><strong id="cd-hours">00</strong><span>HRS</span></div>
+          <div class="cd-card"><strong id="cd-mins">00</strong><span>MIN</span></div>
+          <div class="cd-card"><strong id="cd-secs">00</strong><span>SEC</span></div>
+        </div>
+        <div id="cd-christmas-msg" class="cd-christmas-msg" hidden>✦ 圣诞快乐 · 星愿已达成 ✦</div>
+
+        <div class="progress-badges">
+          <span id="memory-badge" class="badge">✦ 已拾起 <b id="memory-count">0</b> / <span id="memory-total">25</span> 片回忆</span>
+          <span id="whisper-badge" class="badge">❅ 悄悄话 <b id="whisper-count">0</b> / 8</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 摄像头右上角小巧镜像取景框 -->
+    <div id="camera-preview" class="viewfinder" hidden>
+      <video id="camera" autoplay playsinline muted></video>
+      <span id="camera-state" aria-live="polite">等待手掌</span>
+    </div>
+
+    <!-- 右侧悬浮磨砂金边控制坞（对标图 1） -->
+    <aside id="control-dock" class="control-dock" aria-label="圣诞树控制台">
+      <button id="btn-camera" class="dock-btn" type="button">
+        <span class="dock-icon" aria-hidden="true">✧</span>
+        <span class="dock-label">开启手势</span>
+      </button>
+      <button id="btn-mode" class="dock-btn primary-glow" type="button">
+        <span class="dock-icon" aria-hidden="true">✦</span>
+        <span class="dock-label">散开星光</span>
+      </button>
+      <button id="btn-wand" class="dock-btn" type="button" aria-pressed="false">
+        <span class="dock-icon" aria-hidden="true">🪄</span>
+        <span class="dock-label">星光画笔</span>
+      </button>
+      <button id="btn-candle" class="dock-btn" type="button">
+        <span class="dock-icon" aria-hidden="true">🕯️</span>
+        <span class="dock-label">吹烛许愿</span>
+      </button>
+      <button id="btn-firework" class="dock-btn" type="button">
+        <span class="dock-icon" aria-hidden="true">🎆</span>
+        <span class="dock-label">绽放烟花</span>
+      </button>
+      <button id="btn-polaroid" class="dock-btn" type="button">
+        <span class="dock-icon" aria-hidden="true">📸</span>
+        <span class="dock-label">拍立得</span>
+      </button>
+      <button id="btn-music" class="dock-btn" type="button" aria-pressed="false">
+        <span class="dock-icon" aria-hidden="true">♪</span>
+        <span class="dock-label">八音盒</span>
+      </button>
+      <button id="btn-heart" class="dock-btn" type="button">
+        <span class="dock-icon" aria-hidden="true">★</span>
+        <span class="dock-label">树顶摘星</span>
+      </button>
+    </aside>
+
+    <!-- 记忆星海回忆相框（支持从星海物理拖出、顺手点开与平滑飞回） -->
+    <section id="halo-portal" class="halo-portal" hidden aria-live="polite" aria-label="记忆星海回忆相框">
+      <div id="halo-mover" class="halo-mover">
+        <div class="halo-backdrop-glow" aria-hidden="true"></div>
+        <div class="halo-outer-orbit" aria-hidden="true">
+          <span class="orbit-spark s1">✦</span>
+          <span class="orbit-spark s2">✧</span>
+        </div>
+        <div class="halo-inner-frame">
+          <img id="portal-photo" src="" alt="" draggable="false">
+        </div>
+        <button id="btn-fit" class="fit-toggle" type="button" title="切换完整比例显示" aria-pressed="false">⤢ 完整比例</button>
+      </div>
+
+      <div id="portal-caption" class="portal-caption" hidden>
+        <div class="caption-meta">
+          <span id="portal-series"></span>
+          <span id="portal-index"></span>
+        </div>
+        <h2 id="portal-title" class="caption-title"></h2>
+        <p id="portal-note" class="caption-note"></p>
+        <p id="portal-gesture-tip" class="caption-hint">轻点星海或拨开相框 · 放回记忆海继续漫游</p>
+      </div>
+    </section>
+
+    <!-- 终章给恋恋的圣诞信 -->
+    <section id="letter" class="letter" aria-labelledby="letter-title" tabindex="0" hidden>
+      <div class="letter-art" aria-hidden="true"><span>✦</span><span>·</span><span>✧</span><span>·</span><span>❅</span></div>
+      <h2 id="letter-title">恋恋，圣诞快乐</h2>
+      <p>我喜欢视频里一起做鬼脸的我们，喜欢你举着棉花糖、抱着小兔子的样子，也喜欢那张你趴在桌上小睡的照片。</p>
+      <p>以后还想和你一起逛、一起玩，拍好多好多张照片。慢一点也没关系，我想把那些寻常的小事都记下来。</p>
+      <p>喜欢这个礼物嘛宝宝～ 我前前后后花了好多时间去优化修改，这是独属于恋恋宝宝的圣诞树呀！（全球仅此一棵）</p>
+      <p>对不起宝宝，总是惹你不开心，我之后也会学着去改的宝宝，恋恋就是全世界最好的宝宝，I love you宝宝</p>
+      <p class="signature">树顶那颗星，留给你。</p>
+
+      <div id="voice-box" class="voice-box">
+        <audio id="voice-audio" src="./assets/voice-letter.m4a" preload="metadata"></audio>
+        <button id="btn-voice" class="voice-btn" type="button" aria-pressed="false">
+          <span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span id="voice-label">🎙️ 听听我录给恋恋的话</span>
+          <span id="voice-time" class="voice-time">0:00</span>
+        </button>
+      </div>
+
+      <div class="letter-actions">
+        <button id="replay" type="button" class="story-btn primary">回到极光圣诞树</button>
+        <button id="revisit-scatter" type="button" class="story-btn">再逛逛星海回忆</button>
+        <button id="letter-candle-btn" type="button" class="story-btn">🕯️ 吹蜡烛许愿</button>
+      </div>
+    </section>
+
+    <!-- 双手比心掌心蓄力光环 -->
+    <div id="heart-charge" class="heart-charge" hidden aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <circle class="hc-track" cx="60" cy="60" r="50"></circle>
+        <circle id="heart-charge-ring" class="hc-ring" cx="60" cy="60" r="50"></circle>
+      </svg>
+      <span class="hc-icon">🫶</span>
+    </div>
+
+    <!-- 吹气许愿蜡烛彩蛋浮层 -->
+    <section id="wish-candle-modal" class="wish-candle-modal" hidden aria-modal="true" role="dialog" aria-label="圣诞星愿蜡烛">
+      <div class="candle-card">
+        <p class="candle-zodiac">♌ 狮子座 × ♐ 射手座 · 圣诞星愿烛</p>
+        <h2 class="candle-title">点亮心愿 · 轻轻吹熄烛火</h2>
+
+        <div class="candle-stage" aria-hidden="true">
+          <div id="candle-glow" class="candle-glow"></div>
+          <div id="candle-flame" class="candle-flame">
+            <span class="flame-outer"></span>
+            <span class="flame-inner"></span>
+          </div>
+          <div id="candle-smoke" class="candle-smoke" hidden></div>
+          <div class="candle-wick"></div>
+          <div class="candle-body"></div>
+        </div>
+
+        <input id="wish-input" class="wish-input" type="text" maxlength="60" placeholder="写下或默念恋恋今年的圣诞心愿…">
+
+        <div class="blow-meter-wrap">
+          <div class="blow-meter"><div id="blow-meter-fill" class="blow-meter-fill"></div></div>
+          <p id="blow-status" class="blow-status">对着麦克风轻轻吹一口气，吹熄烛火许愿</p>
+        </div>
+
+        <div class="candle-actions">
+          <button id="btn-blow-fallback" class="story-btn primary" type="button">🌬️ 吹熄烛火许愿</button>
+          <button id="btn-candle-close" class="story-btn" type="button">暂不许愿</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 拍立得快门闪光 & 纪念卡预览浮层 -->
+    <div id="shutter-flash" class="shutter-flash" hidden aria-hidden="true"></div>
+    <section id="polaroid-modal" class="polaroid-modal" hidden aria-modal="true" role="dialog" aria-label="圣诞拍立得纪念卡">
+      <div class="polaroid-card-shell">
+        <img id="polaroid-preview" src="" alt="恋恋的圣诞拍立得纪念卡">
+        <div class="polaroid-actions">
+          <a id="polaroid-download" class="story-btn primary" href="#" download="恋恋的圣诞拍立得.png">⬇ 保存拍立得照片</a>
+          <button id="polaroid-close" class="story-btn" type="button">收起</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 掌心接雪 · 冬日悄悄话彩蛋卡 -->
+    <div id="whisper-toast" class="whisper-toast" role="status" hidden>
+      <div class="whisper-head"><span>❅ 接住一片心愿晶雪 · 冬日悄悄话</span></div>
+      <p id="whisper-text"></p>
+    </div>
+
+    <!-- 通用轻提示 & 底部手势操作指引 -->
+    <div id="toast" class="toast" role="status" hidden></div>
+    <footer class="footer-hint">
+      <p id="gesture-guide" class="gesture-guide">
+        点点树下雪人/兔子/棉花糖/礼盒或树顶星 · 划过雪花接悄悄话 · 点击「散开星光」漫游记忆星海
+      </p>
+    </footer>
+
+    <!-- 流光星芒手势光标 -->
+    <div id="hand-cursor" class="hand-cursor" hidden aria-hidden="true"><span>✦</span></div>
+  </main>
+
+  <noscript>请启用浏览器的 JavaScript 来打开给恋恋的极光圣诞树。</noscript>
+
+  <script id="memory-data" type="application/json">[{"label":"恋恋的可爱现场","tag":"兔耳朵","color":"#eab5d7","position":"50% 37%","photos":[{"title":"猫爪恋恋","note":"一只猫爪，一只软乎乎的玩偶。这个样子想再看一遍。","alt":"画着猫耳和胡须的恋恋举着手，怀里抱着橙色玩偶","src":"./assets/memory-1-1.webp","position":"50% 35%"},{"title":"视频里的两张鬼脸","note":"你的那口哈密瓜还没吃完，我已经被这两个滤镜逗笑了。","alt":"视频通话画面里，两个人用了搞怪滤镜，恋恋正吃哈密瓜","src":"./assets/memory-1-2.webp","position":"50% 42%"},{"title":"草莓耳朵","note":"小兔子躺好了，头发也刚好弯成一颗心。","alt":"白色草莓耳朵玩偶旁边，散开的头发弯成心形","src":"./assets/memory-1-3.webp","position":"50% 46%"},{"title":"皮卡丘合照","note":"皮卡丘一戴，镜子里的我们也跟着可爱起来。","alt":"戴皮卡丘的恋恋和身旁的人一起对镜拍照","src":"./assets/memory-1-4.webp","position":"50% 19%"},{"title":"手心里的小可爱","note":"一只手拿着粉色小盒子，另一只手捧着白色小玩偶。","alt":"两只手分别拿着粉色盒子和白色小玩偶","src":"./assets/memory-1-5.webp","position":"50% 62%"}]},{"label":"恋恋的游乐场","tag":"棉花糖","color":"#f4c888","position":"48% 55%","photos":[{"title":"好大一朵棉花糖","note":"举起来像一小朵云。树下那朵粉色的，也给你留着。","alt":"两只手举着大朵棉花糖和纸杯，背景是彩色小食摊","src":"./assets/memory-2-1.webp","position":"48% 52%"},{"title":"恋恋，投得好认真","note":"这一球刚离开手，满墙的黄色小熊都在等结果。","alt":"恋恋在一排黄色小熊玩偶前把绿色小球投向篮筐","src":"./assets/memory-2-2.webp","position":"50% 42%"},{"title":"拆开一点小惊喜","note":"那张小卡片还在照片里。每一天都想给你惊喜让你天天开心。","alt":"一双手翻开包装，露出蓝色和粉色的角色卡片","src":"./assets/memory-2-3.webp","position":"50% 50%"},{"title":"画着宝可梦的袋子","note":"蓝色的提手、小卡片和两只宝可梦，全都想留在这张照片里。","alt":"手上举着小卡片和一个画着蓝色、黄色宝可梦的纸袋","src":"./assets/memory-2-4.webp","position":"52% 46%"},{"title":"小礼物排排坐","note":"宝宝送我的生日礼物，好喜欢好喜欢你呀!","alt":"地上并排放着透明礼盒和几个购物袋","src":"./assets/memory-2-5.webp","position":"55% 50%"},{"title":"撒满彩糖的一口甜","note":"还没尝到，光看手上那份彩色，就觉得这张照片很甜。","alt":"手里捧着一块撒满彩色糖针的点心","src":"./assets/memory-2-6.webp","position":"55% 65%"},{"title":"桌上摆满了好吃的","note":"暖灯一开，连桌上摆得满满当当的样子都想记下来。","alt":"暖灯下的桌子上摆着饭菜、饮料和餐盒","src":"./assets/memory-2-7.webp","position":"50% 70%"},{"title":"一起吃饭的拼图","note":"好多盘饭菜攒在一张照片里，看着就想再一起吃一顿。","alt":"由多张餐桌和食物照片拼成的长图","src":"./assets/memory-2-8.webp","position":"50% 48%"}]},{"label":"安静的恋恋","tag":"小星星","color":"#bdb2ff","position":"56% 40%","photos":[{"title":"眯一小会儿","note":"桌上有耳机、水杯和手机。这个安安静静的恋恋，我也想记下来。","alt":"恋恋戴着耳机趴在桌面上闭眼休息","src":"./assets/memory-3-1.webp","position":"56% 42%"},{"title":"耳边那颗小亮点","note":"这么小的细节，后来也被我挂上了树。","alt":"拨开的头发旁，耳垂上有一颗圆形小耳钉","src":"./assets/memory-3-2.webp","position":"52% 45%"},{"title":"名单的那一页","note":"把这一页也收进星海，和那些平常的小事放在一起。","alt":"一页印有表格的名单","src":"./assets/memory-3-3.webp","position":"53% 50%"},{"title":"电脑前的恋恋","note":"屏幕亮着，你坐在桌前，这一张安静得刚刚好。","alt":"恋恋背对镜头坐在亮着屏幕的电脑前","src":"./assets/memory-3-4.webp","position":"57% 49%"}]},{"label":"和恋恋在路上","tag":"夜骑","color":"#9ceed4","position":"58% 61%","photos":[{"title":"绿色车篮和一个耶","note":"夜里、车篮、黄色小袋子，还有恋恋伸过来的手。好想再有一个这样的晚上。","alt":"夜色中绿色车篮边挂着黄色纸袋，有一只手比耶","src":"./assets/memory-4-1.webp","position":"58% 58%"},{"title":"兔耳朵和眼罩","note":"这一张里，一个人有兔耳朵，另一个人戴着眼罩。合在一起刚刚好。","alt":"两人的合照带有兔耳手绘装饰，其中一人戴着眼罩","src":"./assets/memory-4-2.webp","position":"50% 40%"},{"title":"镜子里的我们","note":"镜子里的两个人，中间挤进了一个被恋恋脱了裤子的可怜噜噜。","alt":"两人抱着被恋恋脱了裤子的可怜噜噜在镜子前拍照","src":"./assets/memory-4-3.webp","position":"50% 44%"},{"title":"十指紧扣的夜晚","note":"官宣时发的牵手照片，以后每一天都要这样紧紧握着。","alt":"夜色台阶旁两只紧紧十指相扣的手","src":"./assets/memory-4-4.jpg","position":"50% 56%"},{"title":"手心里的拍立得","note":"两个人和一个白色玩偶，都装进了这张小小的照片里。","alt":"手指捏着一张两人抱着白色玩偶的拍立得","src":"./assets/memory-4-5.webp","position":"50% 50%"},{"title":"棕榈树下的夜色","note":"留一小块夜色给你，里面有棕榈树，也有远处的灯。","alt":"夜空下的棕榈树、草地和白色栏杆","src":"./assets/memory-4-6.webp","position":"50% 47%"},{"title":"城堡亮灯的时候","note":"城堡亮着紫色的灯，这张合照就留在靠近星星的地方。","alt":"亮着紫色灯光的城堡前，两个人合照","src":"./assets/memory-4-7.webp","position":"62% 50%"},{"title":"低头拍到的那一步","note":"场景两个人一起散着步，想每天都跟你在一起。","alt":"从上向下拍到浅色裤脚和白色运动鞋","src":"./assets/memory-4-8.webp","position":"48% 66%"}]}]</script>
+  <script type="module" src="./gift.js?v=20261208-rose"></script></script></script></script>
+</body>
+</html>
