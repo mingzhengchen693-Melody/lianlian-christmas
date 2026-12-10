@@ -105,20 +105,76 @@
   transition: transform .78s cubic-bezier(.18,.66,.30,1), opacity .25s;
 }
 .prelude-envelope:hover { transform: translate(-50%, -50%) rotate(-4deg) scale(1.09); }
+.star-prelude[data-envelope-held] .prelude-envelope {
+  transform: translate(-50%, -50%) rotate(-7deg) perspective(180px) rotateX(-18deg) scaleX(.96) scaleY(.89) skewX(-3deg);
+  background: linear-gradient(161deg, #fff9df 2%, #f2ce9b 39%, #d4a267 65%, #f8dba8 100%);
+  box-shadow: 0 0 9px #fff0be99, 0 0 28px #ffca8780, 0 8px 11px #020919ba;
+  transition: transform .19s ease-out, box-shadow .19s;
+}
 .prelude-envelope::before, .prelude-envelope::after { content: ""; position: absolute; inset: 1px; border-radius: 6px; pointer-events: none; }
 .prelude-envelope::before {
+  z-index: 3;
   clip-path: polygon(0 100%,50% 33%,100% 100%);
   background: linear-gradient(180deg, #be884b91, #fff1d4);
 }
 .prelude-envelope::after {
+  z-index: 4;
   transform-origin: top center;
   clip-path: polygon(0 0,100% 0,50% 70%);
   background: linear-gradient(180deg, #fff3cf, #ecc18b);
-  transition: transform .32s .42s ease;
+  transition: transform .40s .17s ease, z-index 0s .45s;
+}
+.envelope-letter {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 12%;
+  display: grid;
+  place-content: center;
+  gap: .18em;
+  width: 88%;
+  height: 91%;
+  padding: 0 .25em;
+  border-radius: 2px;
+  border: 1px solid #fdf0cf;
+  transform: translate(-50%, 8%) perspective(130px) rotateX(-32deg);
+  opacity: 0;
+  background:
+    linear-gradient(104deg, #d6985800 26%, #fffef3a6 48%, #d6985800 72%) 125% 0 / 240% 100% no-repeat,
+    linear-gradient(154deg, #fff1d3, #efca97);
+  box-shadow: 0 1px 3px #87422574, 0 -3px 10px #fff3bead;
+  color: #5a2b25;
+  text-align: center;
+  font-family: var(--serif);
+  line-height: 1.15;
+}
+.envelope-letter strong { font-size: clamp(8px, 1.14vw, 13px); letter-spacing: .06em; white-space: nowrap; }
+.envelope-letter small { font: 500 clamp(4px, .61vw, 7px)/1 Georgia, serif; color: #864844; letter-spacing: .12em; }
+@keyframes prelude-letter-draw {
+  0%, 32% {
+    opacity: 0;
+    transform: translate(-50%, 8%) perspective(130px) rotateX(-32deg) scaleY(.86);
+  }
+  43% {
+    opacity: 1;
+    transform: translate(-50%, -32%) perspective(130px) rotateX(-20deg) scaleY(.95);
+  }
+  66% {
+    opacity: 1;
+    transform: translate(-50%, -78%) perspective(130px) rotateX(12deg) rotateZ(4deg);
+    background-position: 38% 0, center;
+    box-shadow: 0 0 9px #ffe9a9b8, 0 -3px 18px #ffdca999;
+    color: #43221c;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -73%) perspective(130px) rotateX(0) rotateZ(-2deg);
+    background-position: -22% 0, center;
+  }
 }
 .envelope-stamp {
   position: absolute;
-  z-index: 1;
+  z-index: 5;
   top: 58%;
   left: 50%;
   width: 25%;
@@ -141,7 +197,8 @@
   transition: left .72s cubic-bezier(.18,.66,.30,1), top .72s cubic-bezier(.18,.66,.30,1), transform .75s cubic-bezier(.18,.66,.30,1);
   cursor: default;
 }
-.star-prelude:is([data-phase="opening"], [data-phase="leaving"]) .prelude-envelope::after { transform: rotateX(175deg); }
+.star-prelude:is([data-phase="opening"], [data-phase="leaving"]) .prelude-envelope::after { transform: perspective(190px) rotateX(173deg); z-index: 1; }
+.star-prelude:is([data-phase="opening"], [data-phase="leaving"]) .envelope-letter { animation: prelude-letter-draw 1.21s cubic-bezier(.28,.51,.31,1) both; }
 .star-prelude:is([data-phase="opening"], [data-phase="leaving"]) .envelope-stamp { opacity: 0; }
 .prelude-cursor {
   position: absolute;
@@ -168,6 +225,7 @@
 @media (prefers-reduced-motion: reduce) {
   .star-prelude, .star-prelude *, .star-prelude *::before, .star-prelude *::after {
     transition-duration: .01s !important;
+    transition-delay: 0s !important;
     animation-duration: .01s !important;
   }
 }

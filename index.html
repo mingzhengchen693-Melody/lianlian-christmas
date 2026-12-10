@@ -4,10 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#04101a">
-  <meta name="description" content="送给恋恋的极光圣诞树，藏着十一个星光盲盒回忆、冬日雪花悄悄话和一封信。">
+  <meta name="description" content="恋恋亲启。CMZ 送给 LL 的圣诞夜，藏着 25 张回忆照片、一个留给未来的相框和一封语音信。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="恋恋亲启 · 给你留了一颗星">
+  <meta property="og:description" content="25 张回忆照片，一个留给未来的相框，还有一封给恋恋的圣诞信。">
+  <meta property="og:image" content="https://mingzhengchen693-melody.github.io/lianlian-christmas/assets/christmas-invitation.jpg">
+  <meta property="og:image:alt" content="恋恋亲启的竖版圣诞邀请">
   <title>Merry Christmas · 给恋恋留了一颗星</title>
-  <link rel="stylesheet" href="./style.css?v=20261208-letter">
-  <link rel="stylesheet" href="./prelude.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=20261209-mobile-camera">
+  <link rel="stylesheet" href="./prelude.css?v=20261209-keepsakes">
 </head>
 <body data-scene="tree" data-portal="closed" data-intro="waiting">
   <section id="christmas-prelude" class="star-prelude" data-phase="stars" aria-label="星空送信">
@@ -67,9 +72,18 @@
         <button id="btn-theme" class="timer-switch" type="button" title="切换极光心境配色">
           <span id="theme-label">🌸 极光：初恋樱粉</span>
         </button>
-        <button id="btn-replay-intro" class="timer-switch" type="button" title="重温星尘漩涡开屏动画">
+        <button id="btn-replay-intro" class="timer-switch" type="button" title="重温雪橇与银河涟漪开场动画">
           <span>✨ 重温开场</span>
         </button>
+        <details id="night-settings" class="night-settings">
+          <summary class="timer-switch">夜景</summary>
+          <div class="night-settings-menu">
+            <button id="btn-quiet" class="story-btn" type="button">安静观景</button>
+            <button id="btn-soft" class="story-btn" type="button" aria-pressed="false">柔光</button>
+            <button id="btn-memory-lights" class="story-btn" type="button" aria-pressed="false">回忆配色灯串</button>
+            <a class="story-btn" href="./assets/christmas-invitation.jpg" download="恋恋亲启.jpg">保存邀请封面</a>
+          </div>
+        </details>
       </div>
 
       <div class="meta-row">
@@ -87,6 +101,7 @@
         </div>
       </div>
     </header>
+    <button id="btn-exit-quiet" class="timer-switch exit-quiet" type="button" hidden>返回圣诞夜</button>
 
     <!-- 摄像头右上角小巧镜像取景框 -->
     <div id="camera-preview" class="viewfinder" hidden>
@@ -151,10 +166,15 @@
         </div>
         <h2 id="portal-title" class="caption-title"></h2>
         <p id="portal-note" class="caption-note"></p>
+        <div class="memory-actions">
+          <button id="btn-favorite" class="story-btn" type="button" aria-pressed="false">☆ 收藏</button>
+          <button id="btn-related" class="story-btn" type="button" hidden></button>
+        </div>
         <p id="portal-gesture-tip" class="caption-hint">轻点星海或拨开相框 · 放回记忆海继续漫游</p>
       </div>
     </section>
 
+    <div class="reading-shade" aria-hidden="true"></div>
     <!-- 终章给恋恋的圣诞信 -->
     <section id="letter" class="letter" aria-labelledby="letter-title" tabindex="0" hidden>
       <div class="letter-art" aria-hidden="true"><span>✦</span><span>·</span><span>✧</span><span>·</span><span>❅</span></div>
@@ -174,7 +194,11 @@
         </button>
       </div>
 
-      <div class="letter-actions">
+      <div id="night-credits" class="night-credits" hidden>
+        <h3>恋恋今晚走过的星光</h3>
+        <ol id="night-credits-list"></ol>
+      </div>
+      <div id="letter-actions" class="letter-actions">
         <button id="replay" type="button" class="story-btn primary">回到极光圣诞树</button>
         <button id="revisit-scatter" type="button" class="story-btn">再逛逛星海回忆</button>
         <button id="letter-candle-btn" type="button" class="story-btn">🕯️ 吹蜡烛许愿</button>
@@ -225,13 +249,27 @@
     <div id="shutter-flash" class="shutter-flash" hidden aria-hidden="true"></div>
     <section id="polaroid-modal" class="polaroid-modal" hidden aria-modal="true" role="dialog" aria-label="圣诞拍立得纪念卡">
       <div class="polaroid-card-shell">
-        <img id="polaroid-preview" src="" alt="恋恋的圣诞拍立得纪念卡">
+        <canvas id="polaroid-preview" width="1080" height="1340" role="img" aria-label="恋恋的圣诞拍立得纪念卡"></canvas>
+        <div class="polaroid-edit">
+          <label>取景
+            <select id="polaroid-crop"><option value="wide">全景</option><option value="close">近景</option></select>
+          </label>
+          <label>左右构图 <input id="polaroid-pan" type="range" min="-100" max="100" value="0"></label>
+          <label id="polaroid-selfie-control" hidden><input id="polaroid-selfie" type="checkbox" checked> 加入自拍</label>
+        </div>
         <div class="polaroid-actions">
           <a id="polaroid-download" class="story-btn primary" href="#" download="恋恋的圣诞拍立得.png">⬇ 保存拍立得照片</a>
           <button id="polaroid-close" class="story-btn" type="button">收起</button>
         </div>
       </div>
     </section>
+
+    <dialog id="future-frame-note" class="future-frame-note" aria-labelledby="future-frame-title">
+      <div class="future-frame-paper" aria-hidden="true"><span>CMZ ♡ LL</span></div>
+      <h2 id="future-frame-title">第 26 个相框</h2>
+      <p>恋恋，下次一起散步的时候，给这里拍一张好不好？</p>
+      <form method="dialog"><button class="story-btn" type="submit">把位置留着</button></form>
+    </dialog>
 
     <!-- 掌心接雪 · 冬日悄悄话彩蛋卡 -->
     <div id="whisper-toast" class="whisper-toast" role="status" hidden>
@@ -253,7 +291,7 @@
 
   <noscript>请启用浏览器的 JavaScript 来打开给恋恋的极光圣诞树。</noscript>
 
-  <script id="memory-data" type="application/json">[{"label":"恋恋的可爱现场","tag":"兔耳朵","color":"#eab5d7","position":"50% 37%","photos":[{"title":"猫爪恋恋","note":"一只猫爪，一只软乎乎的玩偶。这个样子想再看一遍。","alt":"画着猫耳和胡须的恋恋举着手，怀里抱着橙色玩偶","src":"./assets/memory-1-1.webp","position":"50% 35%"},{"title":"视频里的两张鬼脸","note":"你的那口哈密瓜还没吃完，我已经被这两个滤镜逗笑了。","alt":"视频通话画面里，两个人用了搞怪滤镜，恋恋正吃哈密瓜","src":"./assets/memory-1-2.webp","position":"50% 42%"},{"title":"草莓耳朵","note":"小兔子躺好了，头发也刚好弯成一颗心。","alt":"白色草莓耳朵玩偶旁边，散开的头发弯成心形","src":"./assets/memory-1-3.webp","position":"50% 46%"},{"title":"皮卡丘合照","note":"皮卡丘一戴，镜子里的我们也跟着可爱起来。","alt":"戴皮卡丘的恋恋和身旁的人一起对镜拍照","src":"./assets/memory-1-4.webp","position":"50% 19%"},{"title":"手心里的小可爱","note":"一只手拿着粉色小盒子，另一只手捧着白色小玩偶。","alt":"两只手分别拿着粉色盒子和白色小玩偶","src":"./assets/memory-1-5.webp","position":"50% 62%"}]},{"label":"恋恋的游乐场","tag":"棉花糖","color":"#f4c888","position":"48% 55%","photos":[{"title":"好大一朵棉花糖","note":"举起来像一小朵云。树下那朵粉色的，也给你留着。","alt":"两只手举着大朵棉花糖和纸杯，背景是彩色小食摊","src":"./assets/memory-2-1.webp","position":"48% 52%"},{"title":"恋恋，投得好认真","note":"这一球刚离开手，满墙的黄色小熊都在等结果。","alt":"恋恋在一排黄色小熊玩偶前把绿色小球投向篮筐","src":"./assets/memory-2-2.webp","position":"50% 42%"},{"title":"拆开一点小惊喜","note":"那张小卡片还在照片里。每一天都想给你惊喜让你天天开心。","alt":"一双手翻开包装，露出蓝色和粉色的角色卡片","src":"./assets/memory-2-3.webp","position":"50% 50%"},{"title":"画着宝可梦的袋子","note":"蓝色的提手、小卡片和两只宝可梦，全都想留在这张照片里。","alt":"手上举着小卡片和一个画着蓝色、黄色宝可梦的纸袋","src":"./assets/memory-2-4.webp","position":"52% 46%"},{"title":"小礼物排排坐","note":"宝宝送我的生日礼物，好喜欢好喜欢你呀!","alt":"地上并排放着透明礼盒和几个购物袋","src":"./assets/memory-2-5.webp","position":"55% 50%"},{"title":"撒满彩糖的一口甜","note":"还没尝到，光看手上那份彩色，就觉得这张照片很甜。","alt":"手里捧着一块撒满彩色糖针的点心","src":"./assets/memory-2-6.webp","position":"55% 65%"},{"title":"桌上摆满了好吃的","note":"暖灯一开，连桌上摆得满满当当的样子都想记下来。","alt":"暖灯下的桌子上摆着饭菜、饮料和餐盒","src":"./assets/memory-2-7.webp","position":"50% 70%"},{"title":"一起吃饭的拼图","note":"好多盘饭菜攒在一张照片里，看着就想再一起吃一顿。","alt":"由多张餐桌和食物照片拼成的长图","src":"./assets/memory-2-8.webp","position":"50% 48%"}]},{"label":"安静的恋恋","tag":"小星星","color":"#bdb2ff","position":"56% 40%","photos":[{"title":"眯一小会儿","note":"桌上有耳机、水杯和手机。这个安安静静的恋恋，我也想记下来。","alt":"恋恋戴着耳机趴在桌面上闭眼休息","src":"./assets/memory-3-1.webp","position":"56% 42%"},{"title":"耳边那颗小亮点","note":"这么小的细节，后来也被我挂上了树。","alt":"拨开的头发旁，耳垂上有一颗圆形小耳钉","src":"./assets/memory-3-2.webp","position":"52% 45%"},{"title":"名单的那一页","note":"把这一页也收进星海，和那些平常的小事放在一起。","alt":"一页印有表格的名单","src":"./assets/memory-3-3.webp","position":"53% 50%"},{"title":"电脑前的恋恋","note":"屏幕亮着，你坐在桌前，这一张安静得刚刚好。","alt":"恋恋背对镜头坐在亮着屏幕的电脑前","src":"./assets/memory-3-4.webp","position":"57% 49%"}]},{"label":"和恋恋在路上","tag":"夜骑","color":"#9ceed4","position":"58% 61%","photos":[{"title":"绿色车篮和一个耶","note":"夜里、车篮、黄色小袋子，还有恋恋伸过来的手。好想再有一个这样的晚上。","alt":"夜色中绿色车篮边挂着黄色纸袋，有一只手比耶","src":"./assets/memory-4-1.webp","position":"58% 58%"},{"title":"兔耳朵和眼罩","note":"这一张里，一个人有兔耳朵，另一个人戴着眼罩。合在一起刚刚好。","alt":"两人的合照带有兔耳手绘装饰，其中一人戴着眼罩","src":"./assets/memory-4-2.webp","position":"50% 40%"},{"title":"镜子里的我们","note":"镜子里的两个人，中间挤进了一个被恋恋脱了裤子的可怜噜噜。","alt":"两人抱着被恋恋脱了裤子的可怜噜噜在镜子前拍照","src":"./assets/memory-4-3.webp","position":"50% 44%"},{"title":"十指紧扣的夜晚","note":"官宣时发的牵手照片，以后每一天都要这样紧紧握着。","alt":"夜色台阶旁两只紧紧十指相扣的手","src":"./assets/memory-4-4.jpg","position":"50% 56%"},{"title":"手心里的拍立得","note":"两个人和一个白色玩偶，都装进了这张小小的照片里。","alt":"手指捏着一张两人抱着白色玩偶的拍立得","src":"./assets/memory-4-5.webp","position":"50% 50%"},{"title":"棕榈树下的夜色","note":"留一小块夜色给你，里面有棕榈树，也有远处的灯。","alt":"夜空下的棕榈树、草地和白色栏杆","src":"./assets/memory-4-6.webp","position":"50% 47%"},{"title":"城堡亮灯的时候","note":"城堡亮着紫色的灯，这张合照就留在靠近星星的地方。","alt":"亮着紫色灯光的城堡前，两个人合照","src":"./assets/memory-4-7.webp","position":"62% 50%"},{"title":"低头拍到的那一步","note":"场景两个人一起散着步，想每天都跟你在一起。","alt":"从上向下拍到浅色裤脚和白色运动鞋","src":"./assets/memory-4-8.webp","position":"48% 66%"}]}]</script>
-  <script type="module" src="./gift.js?v=20261209-sleigh-tree"></script></script></script></script>
+  <script id="memory-data" type="application/json">[{"label":"恋恋的可爱现场","tag":"兔耳朵","color":"#eab5d7","position":"50% 37%","photos":[{"title":"猫爪恋恋","note":"一只猫爪，一只软乎乎的玩偶。这个样子想再看一遍。","alt":"画着猫耳和胡须的恋恋举着手，怀里抱着橙色玩偶","src":"./assets/memory-1-1.webp","position":"50% 35%","circlePosition":"49% 35%","fullPosition":"50% 36%"},{"title":"视频里的两张鬼脸","note":"你的那口哈密瓜还没吃完，我已经被这两个滤镜逗笑了。","alt":"视频通话画面里，两个人用了搞怪滤镜，恋恋正吃哈密瓜","src":"./assets/memory-1-2.webp","position":"50% 42%","circlePosition":"53% 33%","fullPosition":"50% 34%"},{"title":"草莓耳朵","note":"小兔子躺好了，头发也刚好弯成一颗心。","alt":"白色草莓耳朵玩偶旁边，散开的头发弯成心形","src":"./assets/memory-1-3.webp","position":"50% 46%","circlePosition":"48% 52%","fullPosition":"50% 55%"},{"title":"皮卡丘合照","note":"皮卡丘一戴，镜子里的我们也跟着可爱起来。","alt":"戴皮卡丘的恋恋和身旁的人一起对镜拍照","src":"./assets/memory-1-4.webp","position":"50% 19%","circlePosition":"48% 23%","fullPosition":"49% 36%"},{"title":"手心里的小可爱","note":"一只手拿着粉色小盒子，另一只手捧着白色小玩偶。","alt":"两只手分别拿着粉色盒子和白色小玩偶","src":"./assets/memory-1-5.webp","position":"50% 62%","circlePosition":"49% 59%","fullPosition":"50% 60%"}]},{"label":"恋恋的游乐场","tag":"棉花糖","color":"#f4c888","position":"48% 55%","photos":[{"title":"好大一朵棉花糖","note":"举起来像一小朵云。树下那朵粉色的，也给你留着。","alt":"两只手举着大朵棉花糖和纸杯，背景是彩色小食摊","src":"./assets/memory-2-1.webp","position":"48% 52%","circlePosition":"49% 49%","fullPosition":"48% 48%"},{"title":"恋恋，投得好认真","note":"这一球刚离开手，满墙的黄色小熊都在等结果。","alt":"恋恋在一排黄色小熊玩偶前把绿色小球投向篮筐","src":"./assets/memory-2-2.webp","position":"50% 42%","circlePosition":"58% 45%","fullPosition":"57% 45%"},{"title":"拆开一点小惊喜","note":"那张小卡片还在照片里。每一天都想给你惊喜让你天天开心。","alt":"一双手翻开包装，露出蓝色和粉色的角色卡片","src":"./assets/memory-2-3.webp","position":"50% 50%","circlePosition":"49% 53%","fullPosition":"51% 52%"},{"title":"画着宝可梦的袋子","note":"蓝色的提手、小卡片和两只宝可梦，全都想留在这张照片里。","alt":"手上举着小卡片和一个画着蓝色、黄色宝可梦的纸袋","src":"./assets/memory-2-4.webp","position":"52% 46%","circlePosition":"51% 44%","fullPosition":"51% 44%"},{"title":"小礼物排排坐","note":"宝宝送我的生日礼物，好喜欢好喜欢你呀!","alt":"地上并排放着透明礼盒和几个购物袋","src":"./assets/memory-2-5.webp","position":"55% 50%","circlePosition":"55% 50%","fullPosition":"54% 55%"},{"title":"撒满彩糖的一口甜","note":"还没尝到，光看手上那份彩色，就觉得这张照片很甜。","alt":"手里捧着一块撒满彩色糖针的点心","src":"./assets/memory-2-6.webp","position":"55% 65%","circlePosition":"50% 68%","fullPosition":"50% 65%"},{"title":"桌上摆满了好吃的","note":"暖灯一开，连桌上摆得满满当当的样子都想记下来。","alt":"暖灯下的桌子上摆着饭菜、饮料和餐盒","src":"./assets/memory-2-7.webp","position":"50% 70%","circlePosition":"49% 76%","fullPosition":"52% 68%"},{"title":"一起吃饭的拼图","note":"好多盘饭菜攒在一张照片里，看着就想再一起吃一顿。","alt":"由多张餐桌和食物照片拼成的长图","src":"./assets/memory-2-8.webp","position":"50% 48%","circlePosition":"50% 49%","fullPosition":"50% 47%","fitCircle":"contain"}]},{"label":"安静的恋恋","tag":"小星星","color":"#bdb2ff","position":"56% 40%","photos":[{"title":"眯一小会儿","note":"桌上有耳机、水杯和手机。这个安安静静的恋恋，我也想记下来。","alt":"恋恋戴着耳机趴在桌面上闭眼休息","src":"./assets/memory-3-1.webp","position":"56% 42%","circlePosition":"55% 39%","fullPosition":"55% 41%"},{"title":"耳边那颗小亮点","note":"这么小的细节，后来也被我挂上了树。","alt":"拨开的头发旁，耳垂上有一颗圆形小耳钉","src":"./assets/memory-3-2.webp","position":"52% 45%","circlePosition":"53% 39%","fullPosition":"60% 48%"},{"title":"名单的那一页","note":"把这一页也收进星海，和那些平常的小事放在一起。","alt":"一页印有表格的名单","src":"./assets/memory-3-3.webp","position":"53% 50%","circlePosition":"54% 48%","fullPosition":"50% 49%","fitCircle":"contain"},{"title":"电脑前的恋恋","note":"屏幕亮着，你坐在桌前，这一张安静得刚刚好。","alt":"恋恋背对镜头坐在亮着屏幕的电脑前","src":"./assets/memory-3-4.webp","position":"57% 49%","circlePosition":"54% 50%","fullPosition":"53% 46%"}]},{"label":"和恋恋在路上","tag":"夜骑","color":"#9ceed4","position":"58% 61%","photos":[{"title":"绿色车篮和一个耶","note":"夜里、车篮、黄色小袋子，还有恋恋伸过来的手。好想再有一个这样的晚上。","alt":"夜色中绿色车篮边挂着黄色纸袋，有一只手比耶","src":"./assets/memory-4-1.webp","position":"58% 58%","circlePosition":"50% 59%","fullPosition":"51% 54%"},{"title":"兔耳朵和眼罩","note":"这一张里，一个人有兔耳朵，另一个人戴着眼罩。合在一起刚刚好。","alt":"两人的合照带有兔耳手绘装饰，其中一人戴着眼罩","src":"./assets/memory-4-2.webp","position":"50% 40%","circlePosition":"49% 28%","fullPosition":"49% 35%"},{"title":"镜子里的我们","note":"镜子里的两个人，中间挤进了一个被恋恋脱了裤子的可怜噜噜。","alt":"两人抱着被恋恋脱了裤子的可怜噜噜在镜子前拍照","src":"./assets/memory-4-3.webp","position":"50% 44%","circlePosition":"49% 36%","fullPosition":"49% 42%"},{"title":"十指紧扣的夜晚","note":"官宣时发的牵手照片，以后每一天都要这样紧紧握着。","alt":"夜色台阶旁两只紧紧十指相扣的手","src":"./assets/memory-4-4.jpg","position":"50% 56%","circlePosition":"50% 63%","fullPosition":"51% 54%"},{"title":"手心里的拍立得","note":"两个人和一个白色玩偶，都装进了这张小小的照片里。","alt":"手指捏着一张两人抱着白色玩偶的拍立得","src":"./assets/memory-4-5.webp","position":"50% 50%","circlePosition":"48% 51%","fullPosition":"48% 48%"},{"title":"棕榈树下的夜色","note":"留一小块夜色给你，里面有棕榈树，也有远处的灯。","alt":"夜空下的棕榈树、草地和白色栏杆","src":"./assets/memory-4-6.webp","position":"50% 47%","circlePosition":"49% 44%","fullPosition":"50% 43%"},{"title":"城堡亮灯的时候","note":"城堡亮着紫色的灯，这张合照就留在靠近星星的地方。","alt":"亮着紫色灯光的城堡前，两个人合照","src":"./assets/memory-4-7.webp","position":"62% 50%","circlePosition":"58% 62%","fullPosition":"57% 57%"},{"title":"低头拍到的那一步","note":"场景两个人一起散着步，想每天都跟你在一起。","alt":"从上向下拍到浅色裤脚和白色运动鞋","src":"./assets/memory-4-8.webp","position":"48% 66%","circlePosition":"51% 62%","fullPosition":"50% 58%"}]}]</script>
+  <script type="module" src="./gift.js?v=20261209-mobile-camera"></script>
 </body>
 </html>

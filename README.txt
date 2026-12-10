@@ -4,5 +4,7 @@
 页面造型在 scene.js，玩法在 gift.js，摄像头识别在 hand.js。
 修改 index.html 底部的 memory-data 可调整相册顺序、标题和照片说明。
 回忆照片放在 assets，按 index.html 中的照片清单加载。
-WebGL 资源在 vendor 本地提供。摄像头手势需要浏览器授权和网络以加载 MediaPipe 模型。
+Three.js、MediaPipe Tasks Vision 0.10.21 和 Hand Landmarker float16 模型由本站的 vendor 目录提供。
+摄像头需要 HTTPS（或本机 localhost）和浏览器授权。可在页面提示里区分权限、画面与模型加载故障。
+MediaPipe 代码与模型采用 Apache 2.0 授权，详见 vendor/MEDIAPIPE-LICENSE.txt。
 PLAN B 里可用点按和拖动体验完整流程。

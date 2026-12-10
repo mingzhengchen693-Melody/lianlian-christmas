@@ -111,7 +111,7 @@ export function createSoundscape() {
     return true;
   }
 
-  function playBellNote(freq, { volume = 0.22, duration = 1.6, harmonic = 0.14, when = 0 } = {}) {
+  function playBellNote(freq, { volume = 0.22, duration = 1.6, harmonic = 0.14, when = 0, output = master } = {}) {
     if (!ctx || muted || !freq) return;
     const t0 = Math.max(ctx.currentTime, ctx.currentTime + when);
     const osc1 = ctx.createOscillator();
@@ -134,7 +134,7 @@ export function createSoundscape() {
     osc1.connect(env);
     osc2.connect(harmGain);
     harmGain.connect(env);
-    env.connect(master);
+    env.connect(output);
     env.connect(delayNode);
 
     osc1.start(t0);
@@ -236,26 +236,37 @@ export function createSoundscape() {
   }
 
   // 5. 3D 烟花升空星笛滑音 + 璀璨钟琴散花音效
-  function playFirework() {
+  function playFirework({ pan = 0, distance = 0.4 } = {}) {
     if (muted || !ensureContext()) return;
-    const t0 = ctx.currentTime;
+    const far = Math.min(1, Math.max(0, distance));
+    const delay = 0.04 + 0.24 * far;
+    const level = 1 - 0.55 * far;
+    const panner = ctx.createStereoPanner?.();
+    const output = panner || master;
+    if (panner) {
+      panner.pan.value = Math.max(-0.88, Math.min(0.88, pan));
+      panner.connect(master);
+      setTimeout(() => panner.disconnect(), 2500);
+    }
+    const t0 = ctx.currentTime + delay;
     const riseOsc = ctx.createOscillator();
     const riseGain = ctx.createGain();
     riseOsc.type = "sine";
     riseOsc.frequency.setValueAtTime(340, t0);
     riseOsc.frequency.exponentialRampToValueAtTime(1180, t0 + 0.26);
     riseGain.gain.setValueAtTime(0.001, t0);
-    riseGain.gain.linearRampToValueAtTime(0.09, t0 + 0.06);
+    riseGain.gain.linearRampToValueAtTime(0.09 * level, t0 + 0.06);
     riseGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.28);
     riseOsc.connect(riseGain);
-    riseGain.connect(master);
+    riseGain.connect(output);
     riseGain.connect(delayNode);
     riseOsc.start(t0);
     riseOsc.stop(t0 + 0.30);
 
     const sparkle = [N.E6, N.G6, N.B6, N.D7, N.B6, N.G6];
     sparkle.forEach((f, idx) => {
-      playBellNote(f, { volume: 0.15, duration: 1.35, harmonic: 0.20, when: 0.22 + idx * 0.048 });
+      playBellNote(f, { volume: 0.15 * level, duration: 1.35, harmonic: 0.20,
+        when: delay + 0.12 + idx * 0.048, output });
     });
   }
 

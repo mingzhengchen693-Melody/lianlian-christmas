@@ -1,7 +1,7 @@
-import { createWinterScene, DEFAULT_AURORA_THEME } from "./scene.js?v=20261209-sleigh-tree";
-import { createChristmasPrelude } from "./prelude.js?v=3";
-import { createHands } from "./hand.js?v=20261208h";
-import { createSoundscape } from "./audio.js?v=20261208k";
+import { createWinterScene, DEFAULT_AURORA_THEME } from "./scene.js?v=20261209-keepsakes";
+import { createChristmasPrelude } from "./prelude.js?v=20261209-mobile-camera";
+import { createHands } from "./hand.js?v=20261209-mobile-camera";
+import { createSoundscape } from "./audio.js?v=20261209-keepsakes";
 
 const id = name => document.getElementById(name);
 const canvas = id("world");
@@ -71,6 +71,16 @@ const whisperText = id("whisper-text");
 const toastEl = id("toast");
 const statusText = id("status-text");
 const gestureGuide = id("gesture-guide");
+const btnFavorite = id("btn-favorite");
+const btnRelated = id("btn-related");
+const nightSettings = id("night-settings");
+const btnSoft = id("btn-soft");
+const btnMemoryLights = id("btn-memory-lights");
+const polaroidCrop = id("polaroid-crop");
+const polaroidPan = id("polaroid-pan");
+const polaroidSelfie = id("polaroid-selfie");
+const letterActions = id("letter-actions");
+const LOVE_START = new Date("2026-09-12T23:00:00+08:00");
 
 const collections = JSON.parse(id("memory-data").textContent);
 const photos = [];
@@ -81,15 +91,43 @@ collections.forEach((group, groupIndex) => {
       groupIndex,
       groupLabel: group.label,
       color: group.color,
-      position: item.position || group.position || "50% 50%"
+      position: item.circlePosition || item.position || group.position || "50% 50%"
     });
   });
 });
 
+const memoryPairs = [
+  ["1-1", "1-3"], ["1-2", "4-2"], ["1-4", "4-3"], ["1-5", "2-3"],
+  ["2-1", "2-2"], ["2-4", "2-5"], ["2-7", "2-8"],
+  ["3-1", "3-4"], ["4-1", "4-6"], ["4-4", "4-8"], ["4-5", "4-7"]
+];
+const memoryIndices = new Map(photos.map((photo, index) =>
+  [photo.src.match(/memory-([\d-]+)\./)?.[1], index]));
+const relatedMemories = new Map(memoryPairs.flatMap(([a, b]) =>
+  [[memoryIndices.get(a), memoryIndices.get(b)], [memoryIndices.get(b), memoryIndices.get(a)]]));
+relatedMemories.set(memoryIndices.get("3-2"), memoryIndices.get("3-1"));
+relatedMemories.set(memoryIndices.get("3-3"), memoryIndices.get("3-4"));
+relatedMemories.set(memoryIndices.get("2-6"), memoryIndices.get("2-7"));
+
+function readPreference(key, fallback) {
+  try { return JSON.parse(localStorage.getItem("lianlian:" + key)) ?? fallback; }
+  catch { return fallback; }
+}
+
+function savePreference(key, value) {
+  try { localStorage.setItem("lianlian:" + key, JSON.stringify(value)); }
+  catch { /* 当前浏览器禁用本地存储时，仍然保留本次访问的选择。 */ }
+}
+
+const favoriteSources = readPreference("favorites", []);
+const favorites = new Set(photos.filter(photo => Array.isArray(favoriteSources) &&
+  favoriteSources.includes(photo.src)).map(photo => photo.src));
+const viewedThisVisit = [];
+const sound = createSoundscape();
 const noStage = () => {};
 let stage;
 try {
-  stage = createWinterScene(canvas, { paused: true });
+  stage = createWinterScene(canvas, { paused: true, onFirework: sound.playFirework });
 } catch {
   stage = {
     setMood: noStage, light: noStage, rotate: noStage, setSeen: noStage, resume: noStage,
@@ -101,6 +139,8 @@ try {
     startOpening: noStage, replayOpening: noStage,
     igniteCeremony: noStage, setAuroraTheme: noStage, setHeartCharge: noStage,
     triggerZodiacBridge: noStage, celebrateWish: noStage,
+    setSoftLight: noStage, setReading: noStage, setMemoryLights: noStage, setQuiet: noStage,
+    setFavorite: noStage, setRelatedShard: noStage, finishLetter: noStage,
     hoverTreeProp: () => false, triggerTreeProp: () => null,
     getShardScreenRect: () => null, pickShard: () => null, findNearestShard: () => null,
     projectStar: () => ({ x: innerWidth * 0.5, y: innerHeight * 0.2 }),
@@ -112,9 +152,10 @@ const branchPortrait = collections[3]?.photos?.[2];
 const branchPortraitIndex = branchPortrait ? photos.findIndex(item => item.src === branchPortrait.src) : -1;
 if (branchPortrait) stage.addPortrait(branchPortrait.src);
 stage.setMemories(photos);
+photos.forEach((photo, index) => {
+  if (favorites.has(photo.src)) stage.setFavorite(index, true);
+});
 id("memory-total").textContent = String(photos.length);
-
-const sound = createSoundscape();
 
 // 状态机
 let sealOpened = false;
@@ -137,6 +178,10 @@ let toastTimer = null;
 let whisperTimer = null;
 let closeTimer = null;
 let celebratedAllMemories = false;
+let quiet = false;
+let soft = readPreference("soft-light", false) === true;
+let memoryLights = readPreference("memory-lights", false) === true;
+let letterPause = 0;
 let timerMode = "love"; // "love" | "xmas"
 const auroraThemeList = [
   { key: "emerald", label: "🌌 极光：北极星绿" },
@@ -145,7 +190,6 @@ const auroraThemeList = [
 ];
 let themeIndex = auroraThemeList.findIndex(theme => theme.key === DEFAULT_AURORA_THEME);
 
-const LOVE_START = new Date("2026-09-12T23:00:00+08:00");
 const unlockedMemories = new Set();
 const unlockedWhispers = new Set();
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
@@ -256,18 +300,26 @@ function showWhisper(text) {
 const cameraLabels = {
   off: "极光亮起 · 点击或开启手势",
   requesting: "正在请求摄像头权限…",
-  loading: "正在唤醒手势识别魔法…",
+  starting: "正在打开前置摄像头…",
+  loading: "正在从本站加载手势识别…",
   ready: "手势已就绪 · 张掌漫游星海 · 捏合拖出回忆",
-  denied: "未获摄像头权限 · 可直接用鼠标/触屏漫游",
+  denied: "摄像头权限未开启 · 可在浏览器的网站设置里允许",
   missing: "未检测到摄像头 · 可直接用鼠标/触屏漫游",
   busy: "摄像头被占用 · 可直接用鼠标/触屏漫游",
-  model: "手势模型加载超时 · 可直接用鼠标/触屏漫游",
-  unavailable: "当前环境不支持摄像头 · 可直接用鼠标/触屏漫游",
+  model: "手势模型加载失败 · 可刷新后再试",
+  "model-timeout": "手势模型加载超时 · 检查网络后可以重试",
+  insecure: "摄像头需要 HTTPS · 请用 GitHub Pages 链接打开",
+  unavailable: "当前浏览器无法使用摄像头 · 可以换系统浏览器打开",
+  "permission-timeout": "等待摄像头权限超时 · 检查授权后可以重试",
+  "camera-start": "没有收到摄像头画面 · 可以关闭占用摄像头的应用后重试",
+  processing: "摄像头画面处理失败 · 可以重新开启手势",
   interrupted: "手势已暂停 · 可随时重新开启",
   finished: "终章已启 · 圣诞快乐"
 };
 
 function syncUI() {
+  stage.setReading(mood === "heart" || portalOpen);
+  document.body.dataset.reading = mood === "heart" ? "letter" : portalOpen ? "photo" : "";
   document.body.dataset.scene = mood;
   document.body.dataset.portal = portalOpen ? "open" : "closed";
 
@@ -407,7 +459,7 @@ function catchWishFlake(record, cx, cy) {
 }
 
 function spawnWishFlake() {
-  if (!sealOpened || mood === "heart" || activeWishFlakes.size >= 2 || document.hidden) return;
+  if (!sealOpened || quiet || mood === "heart" || activeWishFlakes.size >= 2 || document.hidden) return;
   const el = document.createElement("button");
   el.type = "button";
   el.className = "wish-flake";
@@ -476,10 +528,16 @@ function setHaloTransform(x, y, scale) {
 
 function preparePhotoContent(idx) {
   const item = photos[idx];
+  const related = photos[relatedMemories.get(idx)];
   portalPhoto.src = item.src;
   portalPhoto.alt = item.alt;
-  portalPhoto.style.objectPosition = item.position;
-  portalPhoto.classList.toggle("is-contain", fitContain);
+  portalPhoto.style.objectPosition = fitContain ? item.fullPosition : item.position;
+  haloPortal.classList.toggle("is-full-photo", fitContain);
+  portalPhoto.classList.toggle("is-contain", fitContain || item.fitCircle === "contain");
+  btnFavorite.setAttribute("aria-pressed", String(favorites.has(item.src)));
+  btnFavorite.textContent = favorites.has(item.src) ? "★ 已收藏" : "☆ 收藏";
+  btnRelated.hidden = !related;
+  if (related) btnRelated.textContent = "接着看 · " + related.title;
   portalSeries.textContent = item.groupLabel;
   portalIndex.textContent = `✦ 回忆碎片 ${idx + 1} / ${photos.length}`;
   portalTitle.textContent = item.title;
@@ -488,12 +546,16 @@ function preparePhotoContent(idx) {
 
 function resetPortalImmediate() {
   clearTimeout(closeTimer);
+  clearTimeout(shardLostTimer);
+  shardLostTimer = 0;
+  gestureGrabbedShard = null;
   portalOpen = false;
   haloPortal.hidden = true;
-  haloPortal.classList.remove("is-dragging", "is-closing");
+  haloPortal.classList.remove("is-dragging", "is-closing", "is-waiting-hand");
   haloMover.style.opacity = "";
   portalCaption.hidden = true;
   stage.setActiveShard(null);
+  stage.setRelatedShard(null);
 }
 
 function bloomShardToCenter(idx, startPoint = null) {
@@ -525,10 +587,12 @@ function bloomShardToCenter(idx, startPoint = null) {
   const willCompleteAll = wasNew && unlockedMemories.size === photos.length - 1;
 
   currentPhotoIdx = idx;
+  if (viewedThisVisit.at(-1) !== idx) viewedThisVisit.push(idx);
   portalOpen = true;
   unlockedMemories.add(idx);
 
   stage.setActiveShard(idx);
+  stage.setRelatedShard(relatedMemories.get(idx) ?? null);
   stage.markShardSeen(idx);
   stage.setSeen(photos[idx].groupIndex);
   stage.pulseUnbox();
@@ -551,6 +615,7 @@ function closePortalToSea() {
   const idx = currentPhotoIdx;
   portalOpen = false;
   portalCaption.hidden = true;
+  stage.setRelatedShard(null);
   haloPortal.classList.remove("is-dragging");
   haloPortal.classList.add("is-closing");
   syncUI();
@@ -582,6 +647,7 @@ function pauseVoiceIfPlaying() {
     voiceAudio.pause();
   }
   sound.setDucking(false);
+  endLetterPause();
 }
 
 function setMood(nextMood) {
@@ -610,6 +676,18 @@ function setMood(nextMood) {
 }
 
 function triggerFinale() {
+  const count = viewedThisVisit.length;
+  const creditIndices = count > 3
+    ? [viewedThisVisit[0], viewedThisVisit[Math.floor((count - 1) / 2)], viewedThisVisit[count - 1]]
+    : viewedThisVisit;
+  const lines = creditIndices.map((idx, i) => {
+    const line = document.createElement("li");
+    const lead = i === 0 ? "从" : i === creditIndices.length - 1 ? "最后停在" : "路过";
+    line.textContent = lead + "「" + photos[idx].title + "」" + (i === 0 ? "出发" : "");
+    return line;
+  });
+  id("night-credits-list").replaceChildren(...lines);
+  id("night-credits").hidden = !lines.length;
   clearIntroTimers();
   document.body.dataset.intro = "done";
   sound.tryAutoStart();
@@ -628,11 +706,17 @@ function triggerFinale() {
 function triggerFirework(fromGesture = false) {
   sound.tryAutoStart();
   stage.launchFirework();
-  sound.playFirework();
   if (fromGesture && !toldFireworkHint) {
     toldFireworkHint = true;
     tell("✌️ 星夜烟花为恋恋绽放");
   }
+}
+
+function endLetterPause() {
+  clearTimeout(letterPause);
+  letterPause = 0;
+  letterEl.classList.remove("voice-finished");
+  letterActions.inert = false;
 }
 
 // 语音信笺播放控制
@@ -658,6 +742,7 @@ if (voiceAudio && btnVoice) {
   voiceAudio.addEventListener("loadedmetadata", syncVoiceUI);
   voiceAudio.addEventListener("timeupdate", syncVoiceUI);
   voiceAudio.addEventListener("play", () => {
+    endLetterPause();
     sound.setDucking(true);
     syncVoiceUI();
   });
@@ -669,6 +754,12 @@ if (voiceAudio && btnVoice) {
     sound.setDucking(false);
     voiceAudio.currentTime = 0;
     syncVoiceUI();
+    if (mood === "heart") {
+      letterEl.classList.add("voice-finished");
+      letterActions.inert = true;
+      stage.finishLetter();
+      letterPause = setTimeout(endLetterPause, 2000);
+    }
   });
   btnVoice.addEventListener("click", () => {
     if (voiceAudio.paused) {
@@ -681,21 +772,45 @@ if (voiceAudio && btnVoice) {
   });
 }
 
-// 拍立得合成器（1080 × 1340 高清复古暖金圣诞纪念卡）
+let polaroidScene = null;
+let polaroidFace = null;
+let polaroidFrame = 0;
+
+function freezeImage(source, width, height) {
+  const copy = document.createElement("canvas");
+  copy.width = width;
+  copy.height = height;
+  copy.getContext("2d").drawImage(source, 0, 0, width, height);
+  return copy;
+}
+
+// 拍立得编辑使用按下快门时的画面，取景时树和人像停在同一瞬间。
 function capturePolaroid() {
   sound.tryAutoStart();
   sound.playShutter();
 
-  shutterFlash.hidden = false;
+  shutterFlash.hidden = soft;
   shutterFlash.style.animation = "none";
   void shutterFlash.offsetWidth;
   shutterFlash.style.animation = "";
   setTimeout(() => { shutterFlash.hidden = true; }, 430);
 
-  const webglCanvas = stage.captureCanvas();
-  const out = document.createElement("canvas");
-  out.width = 1080;
-  out.height = 1340;
+  const source = stage.captureCanvas();
+  polaroidScene = freezeImage(source, source.width, source.height);
+  const cam = id("camera");
+  polaroidFace = hands.running && cam.readyState >= 2 && cam.videoWidth > 0
+    ? freezeImage(cam, cam.videoWidth, cam.videoHeight) : null;
+  id("polaroid-selfie-control").hidden = !polaroidFace;
+  polaroidPan.value = "0";
+  polaroidCrop.value = "wide";
+  polaroidDownload.setAttribute("href", "#");
+  polaroidModal.hidden = false;
+  renderPolaroid();
+}
+
+function renderPolaroid() {
+  if (!polaroidScene) return;
+  const out = polaroidPreview;
   const ctx = out.getContext("2d");
 
   // 复古奶油暖金拍立得相纸底板
@@ -718,16 +833,24 @@ function capturePolaroid() {
   ctx.fillStyle = "#04101a";
   ctx.fillRect(fx, fy, fw, fh);
 
-  if (webglCanvas && webglCanvas.width > 0 && webglCanvas.height > 0) {
-    const scale = Math.max(fw / webglCanvas.width, fh / webglCanvas.height);
-    const dw = webglCanvas.width * scale;
-    const dh = webglCanvas.height * scale;
-    ctx.drawImage(webglCanvas, fx + (fw - dw) / 2, fy + (fh - dh) / 2, dw, dh);
+  const { width, height } = polaroidScene;
+  if (width > 0 && height > 0) {
+    const cover = Math.max(fw / width, fh / height);
+    const fit = Math.min(fw / width, fh / height);
+    const scale = polaroidCrop.value === "close" ? cover * 1.23 : fit * 0.96;
+    const dw = width * scale;
+    const dh = height * scale;
+    const shift = Number(polaroidPan.value) / 100 * Math.max(18, Math.abs(fw - dw) / 2);
+    ctx.save();
+    ctx.globalAlpha = 0.38;
+    ctx.filter = "blur(28px)";
+    ctx.drawImage(polaroidScene, fx + (fw - width * cover) / 2, fy + (fh - height * cover) / 2, width * cover, height * cover);
+    ctx.restore();
+    ctx.drawImage(polaroidScene, fx + (fw - dw) / 2 + shift, fy + (fh - dh) / 2, dw, dh);
   }
 
   // 若摄像头已开启，右下角叠印带双层金环的镜像实时自拍人像
-  const camVideo = id("camera");
-  if (hands.running && camVideo && camVideo.videoWidth > 0 && camVideo.videoHeight > 0) {
+  if (polaroidFace && polaroidSelfie.checked) {
     const pipR = 112;
     const pipCx = fx + fw - pipR - 36;
     const pipCy = fy + fh - pipR - 36;
@@ -738,10 +861,10 @@ function capturePolaroid() {
     ctx.clip();
     ctx.translate(pipCx + pipR, pipCy - pipR);
     ctx.scale(-1, 1);
-    const vScale = Math.max((pipR * 2) / camVideo.videoWidth, (pipR * 2) / camVideo.videoHeight);
-    const vw = camVideo.videoWidth * vScale;
-    const vh = camVideo.videoHeight * vScale;
-    ctx.drawImage(camVideo, (pipR * 2 - vw) / 2, (pipR * 2 - vh) / 2, vw, vh);
+    const vScale = Math.max((pipR * 2) / polaroidFace.width, (pipR * 2) / polaroidFace.height);
+    const vw = polaroidFace.width * vScale;
+    const vh = polaroidFace.height * vScale;
+    ctx.drawImage(polaroidFace, (pipR * 2 - vw) / 2, (pipR * 2 - vh) / 2, vw, vh);
     ctx.restore();
 
     ctx.strokeStyle = "#ffe4a0";
@@ -782,17 +905,31 @@ function capturePolaroid() {
   ctx.font = "28px 'PingFang SC', 'Microsoft YaHei', sans-serif";
   ctx.fillText(`♡ ♌ × ♐ · 相恋第 ${days} 天 · ${dateStr} 冬夜留念`, 540, 1215);
 
-  const dataUrl = out.toDataURL("image/png");
-  polaroidPreview.src = dataUrl;
-  polaroidDownload.href = dataUrl;
-  polaroidModal.hidden = false;
 }
 
-polaroidClose.addEventListener("click", () => {
+function closePolaroid() {
   polaroidModal.hidden = true;
+  polaroidScene = polaroidFace = null;
+  polaroidDownload.removeAttribute("href");
+}
+
+[polaroidCrop, polaroidPan, polaroidSelfie].forEach(control => {
+  control.addEventListener("input", () => {
+    cancelAnimationFrame(polaroidFrame);
+    polaroidFrame = requestAnimationFrame(renderPolaroid);
+  });
 });
+polaroidDownload.addEventListener("click", event => {
+  if (!polaroidScene) {
+    event.preventDefault();
+    return;
+  }
+  renderPolaroid();
+  polaroidDownload.href = polaroidPreview.toDataURL("image/png");
+});
+polaroidClose.addEventListener("click", closePolaroid);
 polaroidModal.addEventListener("click", event => {
-  if (event.target === polaroidModal) polaroidModal.hidden = true;
+  if (event.target === polaroidModal) closePolaroid();
 });
 
 /* =========================================================
@@ -1070,37 +1207,29 @@ function runOpeningSequence(sleighStars = null) {
 
   sound.tryAutoStart();
   sound.playUnbox();
-  stage.startOpening(sleighStars);
+  const { impactAt, sceneDelay } = stage.startOpening(sleighStars) ?? { impactAt: 2.1, sceneDelay: 0 };
+  const readyAfter = seconds => (seconds + sceneDelay) * 1000;
 
-  // 第二幕 2.10s 星光汇流提示音
+  // 星光触地时播放涟漪的铃音
   introTimers.push(setTimeout(() => {
     if (mood === "tree") sound.playScatter();
-  }, 2100));
+  }, impactAt * 1000));
 
-  // 第三幕 5.90s 树顶暖金星芒点亮铃音
+  // 树顶星星亮起，接上手写祝福和烟花
   introTimers.push(setTimeout(() => {
     if (mood === "tree") sound.playSnowChime();
-  }, 5900));
+  }, readyAfter(5.90)));
 
-  // 第四幕 6.30s 开始逐笔手写 "Merry Christmas"
   introTimers.push(setTimeout(() => {
     if (mood === "tree") playHandwriting(2500);
-  }, 6300));
+  }, readyAfter(6.30)));
 
-  // 第五幕 8.6s ~ 11.6s 伴随两侧 6 簇垂柳细丝烟花
-  [8600, 9800, 11000].forEach(delay => {
-    introTimers.push(setTimeout(() => {
-      if (mood === "tree") sound.playFirework();
-    }, delay));
-  });
-
-  // 9.1s 手写落笔高潮后柔和显示操作面板与第一片心愿雪花
   introTimers.push(setTimeout(() => {
     document.body.dataset.intro = "done";
     syncUI();
-  }, 9100));
+  }, readyAfter(9.1)));
 
-  introTimers.push(setTimeout(spawnWishFlake, 10000));
+  introTimers.push(setTimeout(spawnWishFlake, readyAfter(10)));
   syncUI();
 }
 
@@ -1423,8 +1552,66 @@ btnFit.addEventListener("click", event => {
   fitContain = !fitContain;
   btnFit.setAttribute("aria-pressed", String(fitContain));
   btnFit.textContent = fitContain ? "⤢ 圆框满铺" : "⤢ 完整比例";
-  portalPhoto.classList.toggle("is-contain", fitContain);
+  if (currentPhotoIdx >= 0) preparePhotoContent(currentPhotoIdx);
 });
+
+btnFavorite.addEventListener("click", () => {
+  if (!portalOpen) return;
+  const { src } = photos[currentPhotoIdx];
+  const add = !favorites.has(src);
+  if (add) favorites.add(src);
+  else favorites.delete(src);
+  stage.setFavorite(currentPhotoIdx, add);
+  btnFavorite.setAttribute("aria-pressed", String(add));
+  btnFavorite.textContent = add ? "★ 已收藏" : "☆ 收藏";
+  savePreference("favorites", [...favorites]);
+});
+
+btnRelated.addEventListener("click", () => {
+  if (!portalOpen) return;
+  const index = relatedMemories.get(currentPhotoIdx);
+  if (index == null) return;
+  const point = stage.getShardScreenRect(index);
+  bloomShardToCenter(index, point?.visible ? point : null);
+});
+
+function applyNightSettings() {
+  document.body.dataset.softLight = String(soft);
+  btnSoft.setAttribute("aria-pressed", String(soft));
+  btnMemoryLights.setAttribute("aria-pressed", String(memoryLights));
+  stage.setSoftLight(soft);
+  stage.setMemoryLights(memoryLights);
+}
+
+function setQuiet(value) {
+  quiet = value;
+  stage.setQuiet(quiet);
+  if (quiet) {
+    setMood("tree");
+    nightSettings.open = false;
+    yaw = 0.1;
+    pitch = velYaw = velPitch = 0;
+    stage.rotate(yaw, pitch);
+  }
+  document.body.dataset.quiet = String(quiet);
+  id("btn-exit-quiet").hidden = !quiet;
+  (quiet ? id("btn-exit-quiet") : nightSettings.querySelector("summary")).focus({ preventScroll: true });
+}
+
+btnSoft.addEventListener("click", () => {
+  soft = !soft;
+  savePreference("soft-light", soft);
+  applyNightSettings();
+});
+btnMemoryLights.addEventListener("click", () => {
+  memoryLights = !memoryLights;
+  savePreference("memory-lights", memoryLights);
+  applyNightSettings();
+  if (memoryLights) tell("棉花糖的奶白、宝可梦袋子的蓝、夜骑车篮的绿，都亮在这一串灯里。", 4600);
+});
+id("btn-quiet").addEventListener("click", () => setQuiet(true));
+id("btn-exit-quiet").addEventListener("click", () => setQuiet(false));
+applyNightSettings();
 
 id("replay").addEventListener("click", () => {
   yaw = 0.1;
@@ -1568,6 +1755,7 @@ haloMover.addEventListener("pointercancel", releasePortalDrag);
 
 // 画布指针交互（星海拾取拖出 + 空白处直接 360° 漫游 + 双指缩放）
 canvas.addEventListener("pointerdown", event => {
+  if (quiet) return;
   if (event.button !== 0 && event.pointerType === "mouse") return;
   sound.tryAutoStart();
   syncUI();
@@ -1691,7 +1879,13 @@ const treeShimmerNotes = [
 function handleTreePropClick(x, y) {
   const prop = stage.triggerTreeProp(x, y);
   if (!prop) return;
-  if (prop.type === "topstar") {
+  if (prop.type === "future-frame") {
+    const note = id("future-frame-note");
+    if (!note.open) note.showModal();
+  } else if (prop.type === "footsteps" || prop.type === "plaque") {
+    sound.playSnowChime();
+    tell(prop.note, 4200);
+  } else if (prop.type === "topstar") {
     triggerFinale();
   } else if (prop.type === "rabbit") {
     sound.playToyBounce();
@@ -1772,10 +1966,11 @@ requestAnimationFrame(tickInertia);
 
 window.addEventListener("keydown", event => {
   if (event.key === "Escape") {
-    if (!wishCandleModal.hidden) closeWishCandle();
-    else if (!polaroidModal.hidden) polaroidModal.hidden = true;
+    if (quiet) setQuiet(false);
+    else if (!wishCandleModal.hidden) closeWishCandle();
+    else if (!polaroidModal.hidden) closePolaroid();
     else if (portalOpen) closePortalToSea();
-  } else if ((event.key === "f" || event.key === "F") && polaroidModal.hidden && wishCandleModal.hidden) {
+  } else if (!quiet && (event.key === "f" || event.key === "F") && polaroidModal.hidden && wishCandleModal.hidden) {
     triggerFirework(false);
   }
 });
@@ -1784,6 +1979,16 @@ window.addEventListener("keydown", event => {
  * 9. 摄像头手势追踪（漫游星海 + 捏合拖出回忆碎片）
  * ========================================================= */
 let gestureGrabbedShard = null;
+let shardLostTimer = 0;
+
+function returnLostShard() {
+  clearTimeout(shardLostTimer);
+  shardLostTimer = 0;
+  haloPortal.classList.remove("is-waiting-hand");
+  if (!gestureGrabbedShard) return;
+  gestureGrabbedShard = null;
+  resetPortalImmediate();
+}
 
 const prelude = createChristmasPrelude(id("christmas-prelude"), {
   prepareAudio: sound.prepare,
@@ -1818,7 +2023,15 @@ function onHand(hand) {
     prelude.onHand(hand);
     return;
   }
-  if (document.body.dataset.intro !== "done") return;
+  if (quiet || document.body.dataset.intro !== "done") return;
+  const futureNote = id("future-frame-note");
+  if (futureNote.open) {
+    if (hand.action === "fist" && hand.now >= lastGestureAt) futureNote.close();
+    return;
+  }
+  clearTimeout(shardLostTimer);
+  if (shardLostTimer) haloPortal.classList.remove("is-waiting-hand");
+  shardLostTimer = 0;
   id("camera-state").textContent = "手势已连接";
   const w = Math.max(1, canvas.clientWidth);
   const h = Math.max(1, canvas.clientHeight);
@@ -1870,8 +2083,10 @@ function onHand(hand) {
 
   // 手势移动视角漫游
   if (mood === "tree") {
-    yaw = ((cameraPoint.x / w) - 0.5) * 1.45;
-    stage.rotate(yaw, pitch);
+    const handX = cameraPoint.x / w - 0.5;
+    const edge = Math.max(0, Math.abs(handX) - 0.24);
+    yaw += Math.sign(handX) * edge * 0.58;
+    stage.rotate(yaw + 0.50 * handX, pitch);
   } else if (mood === "scatter" && !portalOpen && !gestureGrabbedShard) {
     // 边缘持续漫游 + 中央精细环视
     const normX = (cameraPoint.x / w) - 0.5;
@@ -1937,7 +2152,10 @@ function onHand(hand) {
     return;
   }
 
-  if (mood === "tree" && hand.action === "open") {
+  if (mood === "tree" && hand.action === "grab") {
+    handleTreePropClick(cameraPoint.x, cameraPoint.y);
+    lastGestureAt = hand.now + 380;
+  } else if (mood === "tree" && hand.action === "open") {
     setMood("scatter");
     lastGestureAt = hand.now + 350;
   } else if (mood === "scatter") {
@@ -1981,23 +2199,31 @@ const hands = createHands(id("camera"), {
     }
     cameraPoint = null;
     if (gestureGrabbedShard) {
-      const grabbed = gestureGrabbedShard;
-      gestureGrabbedShard = null;
-      bloomShardToCenter(grabbed.index, null);
+      haloPortal.classList.add("is-waiting-hand");
+      clearTimeout(shardLostTimer);
+      shardLostTimer = setTimeout(returnLostShard, 850);
     }
     id("camera-state").textContent = "等待手掌";
   },
   onStatus(status) {
+    if (status !== "ready" && gestureGrabbedShard) returnLostShard();
     cameraStatus = status;
     prelude.setCameraStatus(status, hands.running);
     if (cameraLabels[status]) {
       id("camera-state").textContent = cameraLabels[status].split(" · ")[0];
-      if (["denied", "missing", "busy", "model", "unavailable", "interrupted"].includes(status)) {
+      if (!["off", "requesting", "starting", "loading", "ready"].includes(status)) {
         tell(cameraLabels[status]);
       }
     }
     syncUI();
   }
+});
+
+window.addEventListener("resize", () => {
+  if (!portalOpen || portalDrag) return;
+  const center = portalCenter();
+  haloPortal.style.setProperty("--center-y", center.y + "px");
+  setHaloTransform(center.x, center.y, 1);
 });
 
 btnCamera.addEventListener("click", () => {
